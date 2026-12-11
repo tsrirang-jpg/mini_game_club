@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "node server.mjs",
+    "build": "node --check server.mjs && node --check app.mjs && node --check poker.mjs",
     "start": "node server.mjs"
   }
 }

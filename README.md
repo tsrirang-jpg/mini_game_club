@@ -24,3 +24,7 @@ This is a simplified single-player trainer: the human acts once per street; bots
 - `server.mjs`: local static server with explicit public routes
 
 Fonts load from Google Fonts when available, with local system fallbacks. Game logic runs locally in the browser.
+
+## Render deployment
+
+The existing Render service can use `npm ci --include=dev && npm run build` and `npm start` without changing its commands. In production, the server listens on `0.0.0.0` using Render's `PORT`. The `/health` endpoint reports readiness, the service name, and `RENDER_GIT_COMMIT` when available, so a live deployment can be matched to its source commit.

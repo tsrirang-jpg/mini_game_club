@@ -1,7 +1,7 @@
 ﻿import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 
-const host = '127.0.0.1';
+const host = process.env.HOST || (process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1');
 const port = Number(process.env.PORT || 5188);
 const routes = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
@@ -19,6 +19,18 @@ const server = createServer(async (request, response) => {
   }
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     response.writeHead(405, { Allow: 'GET, HEAD' }).end();
+    return;
+  }
+  if (pathname === '/health') {
+    response.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+    });
+    response.end(request.method === 'HEAD' ? undefined : JSON.stringify({
+      status: 'ok',
+      service: 'mini-game-club',
+      commit: process.env.RENDER_GIT_COMMIT || null,
+    }));
     return;
   }
   const route = routes.get(pathname);
