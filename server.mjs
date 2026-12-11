@@ -7,6 +7,10 @@ const routes = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/index.html', ['index.html', 'text/html; charset=utf-8']],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
+  ['/table.css', ['table.css', 'text/css; charset=utf-8']],
+  ['/fonts/inter-latin.woff2', ['fonts/inter-latin.woff2', 'font/woff2']],
+  ['/fonts/fredoka-latin.woff2', ['fonts/fredoka-latin.woff2', 'font/woff2']],
+  ['/fonts/cinzel-latin.woff2', ['fonts/cinzel-latin.woff2', 'font/woff2']],
   ['/app.mjs', ['app.mjs', 'text/javascript; charset=utf-8']],
   ['/poker.mjs', ['poker.mjs', 'text/javascript; charset=utf-8']],
 ]);

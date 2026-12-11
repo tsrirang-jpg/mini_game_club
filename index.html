@@ -1,10 +1,10 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="th">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101e1b"><meta name="description" content="Mini Game Club — ฝึก Texas Hold’em กับบอตในบรรยากาศคลับโป๊กเกอร์ ใช้ชิปจำลอง เล่นฟรีในเบราว์เซอร์">
 <title>Mini Game Club — A seat for every player</title>
-<link rel="stylesheet" href="/styles.css">
+<link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/table.css">
 </head>
 <body>
 <header class="site-header"><div class="container header-inner">
@@ -30,6 +30,11 @@
 </main>
 <footer class="site-footer"><div class="container"><div class="footer-top"><div><a class="brand" href="#"><span class="brand-icon">♠</span><span>mini game<small>CLUB</small></span></a><p>พื้นที่เล็ก ๆ สำหรับคนรักเกมไพ่<br>เล่นเพื่อความสนุก เรียนรู้ไปด้วยกันทีละมือ</p></div><div class="footer-links"><a href="#games">เกมทั้งหมด</a><a href="#learn">วิธีเล่น</a><a href="#tools">เครื่องมือ</a><button class="text-button" data-modal="about">เกี่ยวกับคลับ</button></div></div><div class="footer-bottom"><span>© 2026 Mini Game Club</span><span class="footer-note">PLAY FOR THE GAME. &nbsp; ชิปจำลอง ไม่มีมูลค่าเงินจริง</span></div></div></footer>
 <dialog id="info-dialog" aria-labelledby="dialog-title"><div class="modal-head"><h2 id="dialog-title"></h2><button class="close-button" id="close-dialog" aria-label="ปิดหน้าต่าง">×</button></div><div class="modal-body" id="dialog-body"></div></dialog>
-<section class="game-screen" id="game-screen" aria-label="โต๊ะ Texas Hold’em" hidden><div class="game-toolbar"><div class="game-title-group"><div><h2 id="game-title">Texas Hold’em</h2><p>MINI GAME CLUB · PRACTICE TABLE</p></div><span class="practice-badge">ชิปจำลอง · ไม่ใช้เงินจริง</span></div><button id="leave-game">ออกจากโต๊ะ</button></div><div class="game-main"><div class="game-info"><span>HAND <strong id="hand-number">01</strong></span><span id="street-name">PRE-FLOP</span><span>BLINDS <strong>5 / 10</strong></span></div><div class="table-visual game-table" id="play-table"></div><p class="game-message" id="game-message" aria-live="polite"></p><div class="game-controls" id="game-controls"></div><p class="game-disclaimer">โต๊ะฝึกเล่น: ตัดสินใจครั้งเดียวต่อรอบ บอตตามหรือหมอบ<br><strong>เริ่มต้น 1,000 ชิปใหม่ทุกมือ</strong></p></div></section>
+<section class="game-screen" id="game-screen" aria-label="Texas Hold'em practice table" hidden>
+  <header class="game-site-header"><div class="game-site-inner"><a class="table-brand" href="#" id="table-brand-home" aria-label="Mini Game Club lobby"><span class="table-brand-spade">♠</span>mini game<span class="brand-gold">.club</span></a><div class="table-header-right"><span class="table-language" aria-label="Table language English">◎ EN <span aria-hidden="true">⌄</span></span><button class="practice-link" data-game-menu="settings"><i></i>Play vs AI <span id="seat-count">6 seats</span></button></div></div></header>
+  <div class="game-surface"><div class="game-toolbar"><div class="bankroll-pill" id="bankroll" aria-label="Your chips">1000</div><h2 id="game-title">Texas Hold’em</h2><div class="table-toolbar-buttons"><button data-game-menu="history" aria-label="Hand history" title="Hand history"></button><button data-game-menu="stats" aria-label="Practice statistics" title="Practice statistics"></button><button data-game-menu="settings" aria-label="Table settings" title="Table settings"></button><button id="sound-toggle" aria-label="Unmute sounds" aria-pressed="false" title="Unmute sounds"></button><button id="leave-game" aria-label="Back to lobby" title="Back to lobby"></button></div></div>
+  <div class="game-main" id="game-main"><div class="game-info sr-only"><span>HAND <strong id="hand-number">01</strong></span><span id="street-name">PRE-FLOP</span><span>BLINDS <strong>5 / 10</strong></span></div><div class="table-visual game-table" id="play-table"></div><p class="game-message sr-only" id="game-message" aria-live="polite"></p><div class="game-controls" id="game-controls"></div></div></div>
+  <section class="practice-section"><div class="practice-panel"><div class="practice-panel-heading"><h2>My practice</h2><span>vs AI · practice chips</span></div><div class="practice-metrics"><div><span>Hands played</span><strong id="practice-hands">0</strong></div><div><span>Hands won / split</span><strong id="practice-wins">0</strong></div><div><span>Table blinds</span><strong>5 / 10</strong></div></div><p>Single-player practice · Bots call or fold · Every hand starts with 1,000 chips · No real money</p></div></section>
+</section>
 <script type="module" src="/app.mjs"></script>
 </body></html>

@@ -1,13 +1,57 @@
-import { PracticeTable } from './poker.mjs';
+import { PracticeTable, evaluate } from './poker.mjs';
 
 const $ = selector => document.querySelector(selector);
+const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const suits = { s: '♠', h: '♥', d: '♦', c: '♣' };
 const rank = n => ({ 11: 'J', 12: 'Q', 13: 'K', 14: 'A' })[n] || n;
 const chips = '<i class="chip"></i><i class="chip"></i><i class="chip"></i>';
-const card = (c, hidden = false) => hidden ? '<span class="card back" aria-label="ไพ่คว่ำ"></span>' : c ? `<span class="card ${'hd'.includes(c.suit) ? 'red' : ''}" aria-label="${rank(c.rank)} ${suits[c.suit]}"><span class="card-rank">${rank(c.rank)}</span><span class="card-suit">${suits[c.suit]}</span><span class="corner">${suits[c.suit]}</span></span>` : '<span class="card empty" aria-hidden="true"></span>';
+const card = (c, hidden = false) => hidden ? '<span class="card back" aria-label="ไพ่คว่ำ"></span>' : c ? `<span class="card ${'hd'.includes(c.suit) ? 'red' : ''}" data-card="${c.rank}${c.suit}" aria-label="${rank(c.rank)} ${suits[c.suit]}"><span class="card-rank">${rank(c.rank)}</span><span class="card-small-suit">${suits[c.suit]}</span><span class="card-suit">${suits[c.suit]}</span><span class="corner">${suits[c.suit]}</span></span>` : '<span class="card empty" aria-hidden="true"></span>';
 const cardSet = values => values.map(([r, s]) => card({ rank: r, suit: s })).join('');
 const baseTable = (board, pot) => `<div class="table-shadow"></div><div class="felt"></div><div class="table-wordmark">MINI GAME CLUB</div><div class="board">${Array.from({ length: 5 }, (_, i) => card(board[i])).join('')}</div><div class="pot-label">TOTAL POT <strong>${pot.toLocaleString()}</strong></div><div class="chips" aria-hidden="true">${chips}</div>`;
 const seat = (player, dealer, reveal, winner = false) => `<div class="seat seat-${player.id}${player.folded ? ' folded' : ''}${winner ? ' winner' : ''}"><div class="hole-cards">${player.cards.map(c => card(c, !reveal)).join('')}</div><div class="avatar a${player.id}">${player.id === 0 ? 'Y' : player.name[0]}</div><div class="seat-name">${player.name}<b>${player.folded ? 'FOLD' : player.stack.toLocaleString()}</b></div>${dealer ? '<span class="dealer-marker" aria-label="Dealer">D</span>' : ''}</div>`;
+
+const animalArt = [
+  '<ellipse cx="31" cy="43" rx="24" ry="16" fill="#ffd53b"/><circle cx="28" cy="23" r="15" fill="#ffda45"/><ellipse cx="30" cy="43" rx="13" ry="8" fill="#f5bd21"/><path d="m12 23-9 5 11 5 7-5Z" fill="#f5a11b"/><circle cx="25" cy="19" r="2.2" fill="#18242b"/><path d="m48 41 13-6-5 13Z" fill="#ffd53b"/>',
+  '<path d="M15 29 3 17v29l13-11" fill="#9270d1"/><ellipse cx="34" cy="32" rx="22" ry="20" fill="#18b6d8"/><path d="M34 13v38c15-2 23-13 23-20S48 14 34 13Z" fill="#ffcf32"/><path d="m27 16 9 16-9 16" fill="#6570c9"/><circle cx="44" cy="26" r="3" fill="#172738"/><path d="m56 30 7 3-7 4" fill="#ffd147"/>',
+  '<path d="M12 28c-9-7-6-18 1-18 7 0 9 8 3 11" fill="none" stroke="#ffb85b" stroke-width="6" stroke-linecap="round"/><path d="M18 31h31v16H18z" fill="#f8a644"/><path d="M20 43v13m13-13v13m11-13v13" stroke="#ffbf70" stroke-width="6" stroke-linecap="round"/><path d="m41 13 5-9 6 10 9 2-3 19H40l-5-10Z" fill="#ffbd70"/><path d="m44 14 2-5 3 5m5 3 5 2-3 3" fill="#cf7433"/><circle cx="49" cy="21" r="2" fill="#172738"/><path d="m57 27 5-2-1 5h-5" fill="#fff2d6"/>',
+  '<path d="M17 29h32v19H17z" fill="#76817c"/><path d="M20 45v12m11-12v12m13-12v12" stroke="#78867f" stroke-width="5" stroke-linecap="round"/><path d="m42 17 5-7 9 7-1 21-13-3-4-10Z" fill="#8c958c"/><path d="m43 17-7-9m14 7 3-9" stroke="#bdc0a9" stroke-width="4" stroke-linecap="round"/><circle cx="49" cy="23" r="2" fill="#14221c"/><path d="m50 34 3 10 4-9" fill="#babaa1"/>',
+  '<path d="m15 17-6-8 14 2m25 6 7-8-15 2" fill="#ff8393"/><rect x="10" y="12" width="45" height="44" rx="18" fill="#ff9ca8"/><path d="m13 15-1-4 7 3m28 0 5-3-1 5" fill="#e56682"/><ellipse cx="33" cy="41" rx="12" ry="9" fill="#f36f89"/><ellipse cx="29" cy="40" rx="2" ry="3" fill="#a53d60"/><ellipse cx="37" cy="40" rx="2" ry="3" fill="#a53d60"/><circle cx="23" cy="28" r="2.5" fill="#27303b"/><circle cx="43" cy="28" r="2.5" fill="#27303b"/>',
+  '<path d="M14 52V32c0-17 35-19 38 0v20" fill="#66717a"/><path d="m17 29-7 9v16m40-25 6 11v14" fill="none" stroke="#66717a" stroke-width="9" stroke-linecap="round"/><ellipse cx="33" cy="24" rx="13" ry="16" fill="#8a9398"/><path d="M23 20c0-8 21-8 21 2v9H23Z" fill="#303e46"/><ellipse cx="33" cy="34" rx="10" ry="7" fill="#879194"/><circle cx="28" cy="23" r="2" fill="#e3d6a4"/><circle cx="39" cy="23" r="2" fill="#e3d6a4"/><path d="M24 46h19l-4 14H27Z" fill="#8a9398"/>',
+];
+const animalAvatar = id => `<svg viewBox="0 0 64 64" aria-hidden="true">${animalArt[id % animalArt.length]}</svg>`;
+const icon = name => {
+  const paths = {
+    history: '<path d="M3 11a9 9 0 1 1 2.7 7M3 4v7h7"/><path d="M12 7v5l4 2"/>',
+    stats: '<path d="M3 21h18M5 21V12h5v9m0 0V7h5v14m0 0V12h5v9M12 2v3M9 4l3-2 3 2"/>',
+    settings: '<path d="m9 3 1-2h4l1 3 3 1 3-1 2 4-2 2v4l2 2-2 4-3-1-3 1-1 3h-4l-1-3-3-1-3 1-2-4 2-2v-4L1 8l2-4 3 1Z"/><circle cx="12" cy="12" r="4"/>',
+    muted: '<path d="M10 5 6 9H2v6h4l5 4V8m5 1 5 6m0-6-5 6M2 2l20 20"/>',
+    sound: '<path d="m11 5-5 4H2v6h4l5 4Zm5 3a6 6 0 0 1 0 8m3-12a11 11 0 0 1 0 16"/>',
+    home: '<path d="m3 11 9-8 9 8M6 9v12h5v-7h3v7h4V9"/>',
+  };
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || ''}</svg>`;
+};
+
+function tableSeat(player, game) {
+  const winner = game.finished && game.winners.includes(player.id);
+  const reveal = player.id === 0 || (game.finished && !player.folded && !!player.hand);
+  const blind = player.id === game.dealer ? '<span class="dealer-marker" aria-label="Dealer">D</span>' : player.id === game.smallBlind ? '<span class="blind-marker sb" aria-label="Small blind">SB</span>' : player.id === game.bigBlind ? '<span class="blind-marker bb" aria-label="Big blind">BB</span>' : '';
+  const hand = player.id === 0 && game.board.length >= 3 ? evaluate([...player.cards, ...game.board]) : null;
+  return `<div class="seat seat-${player.id}${player.folded ? ' folded' : ''}${winner ? ' winner' : ''}${player.id === 0 && !game.finished ? ' current-player' : ''}">
+    <div class="hole-cards">${player.cards.map(c => card(c, !reveal)).join('')}</div>
+    <div class="player-pill"><div class="avatar a${player.id}">${animalAvatar(player.id)}</div><div class="seat-name"><span>${escapeHtml(player.name)}</span><b>${player.stack.toLocaleString()}</b></div>${blind}</div>
+    ${player.id === 0 ? '<span class="you-marker">YOU</span>' : ''}
+    ${player.folded ? '<span class="player-action folded-label">FOLD</span>' : player.action && !game.finished ? `<span class="player-action ${player.action.toLowerCase()}">${player.action}</span>` : ''}
+    ${!game.finished && !player.folded && (player.lastBet || player.bet) ? `<span class="player-bet">${player.lastBet || player.bet}</span>` : ''}
+    ${winner ? `<span class="win-badge">${game.winners.length > 1 ? 'SPLIT' : 'WIN'} +${player.payout.toLocaleString()}</span>` : ''}
+    ${hand ? `<span class="hand-description">${hand.label}</span>` : ''}
+  </div>`;
+}
+
+function gameTableMarkup(game) {
+  const winners = game.finished ? game.players.filter(p => game.winners.includes(p.id)) : [];
+  const title = winners.length > 1 ? `${winners.map(p => escapeHtml(p.name)).join(' & ')} split ${game.pot.toLocaleString()}` : winners.length ? `${escapeHtml(winners[0].name)} wins +${winners[0].payout.toLocaleString()}` : '';
+  return `<div class="table-shadow"></div><div class="felt"></div><div class="table-wordmark">TEXAS HOLD’EM</div><div class="board">${Array.from({ length: 5 }, (_, i) => card(game.board[i])).join('')}</div><div class="pot-label">Pot: ${game.pot.toLocaleString()}</div><div class="deal-deck" aria-hidden="true"><span class="card back"></span></div>${game.players.map(p => tableSeat(p, game)).join('')}<div class="result-banner" role="status" hidden><strong>${title}</strong><span>${winners[0]?.hand?.label || 'Everyone folded'}</span><small>Hand #${game.handNumber}</small></div>`;
+}
 
 const previewPlayers = ['คุณ', 'Alex', 'Luna', 'Charlie', 'Sam', 'Robin'].map((name, id) => ({ name, id, stack: [2450, 1860, 3210, 1490, 2800, 1670][id], cards: [{ rank: id === 0 ? 14 : 10, suit: 'h' }, { rank: 13, suit: 'h' }] }));
 $('#hero-table').innerHTML = baseTable([14, 13, 12, 11, 10].map(r => ({ rank: r, suit: 's' })), 1250) + previewPlayers.map(p => seat(p, p.id === 2, p.id === 0)).join('');
@@ -52,6 +96,73 @@ function openModal(type) {
 let table;
 let gameTrigger;
 let cardSequence;
+let playerName = 'You';
+let soundEnabled = false;
+let soundContext;
+const handHistory = [];
+
+function playTableSound(kind, delay = 0) {
+  if (!soundEnabled || !soundContext) return;
+  const start = soundContext.currentTime + delay;
+  const tones = kind === 'win' ? [523.25, 659.25, 783.99] : [850];
+  tones.forEach((frequency, i) => {
+    const oscillator = soundContext.createOscillator();
+    const gain = soundContext.createGain();
+    const time = start + i * .1;
+    oscillator.type = kind === 'win' ? 'sine' : 'triangle';
+    oscillator.frequency.setValueAtTime(frequency, time);
+    gain.gain.setValueAtTime(0, time);
+    gain.gain.linearRampToValueAtTime(kind === 'win' ? .045 : .015, time + .005);
+    gain.gain.exponentialRampToValueAtTime(.001, time + (kind === 'win' ? .3 : .045));
+    oscillator.connect(gain).connect(soundContext.destination);
+    oscillator.start(time);
+    oscillator.stop(time + (kind === 'win' ? .32 : .05));
+  });
+}
+
+function finishTablePresentation(game) {
+  const playTable = $('#play-table');
+  playTable.classList.toggle('has-result', game.finished);
+  $('#game-screen').classList.toggle('hand-finished', game.finished);
+  $('#bankroll').textContent = game.players[0].stack.toLocaleString();
+  $('#game-message').textContent = game.message;
+  if (!game.finished) return;
+  playTable.querySelector('.result-banner').hidden = false;
+  const winners = game.players.filter(p => game.winners.includes(p.id));
+  const winningCards = new Set(winners.flatMap(p => p.hand?.cards || []).map(c => `${c.rank}${c.suit}`));
+  if (winningCards.size) {
+    playTable.querySelectorAll('.board .card[data-card]').forEach(el => {
+      el.classList.toggle('winning-card', winningCards.has(el.dataset.card));
+      el.classList.toggle('dim-card', !winningCards.has(el.dataset.card));
+    });
+  }
+  game.players.forEach(p => {
+    if (game.board.length < 3) return;
+    const hand = p.hand || evaluate([...p.cards, ...game.board]);
+    const used = new Set(hand.cards.map(c => `${c.rank}${c.suit}`));
+    playTable.querySelectorAll(`.seat-${p.id} .hole-cards .card[data-card]`).forEach(el => {
+      const selected = used.has(el.dataset.card);
+      el.classList.toggle('winning-card', game.winners.includes(p.id) && selected);
+      el.classList.toggle('dim-card', !selected);
+    });
+  });
+  if (!game.resultRecorded) {
+    game.resultRecorded = true;
+    handHistory.unshift({ hand: game.handNumber, names: winners.map(p => p.name).join(' & '), pot: game.pot, label: winners[0].hand?.label || 'Everyone folded', youWon: game.winners.includes(0) });
+    if (game.winners.includes(0)) playTableSound('win');
+  }
+  $('#practice-hands').textContent = handHistory.length.toLocaleString();
+  $('#practice-wins').textContent = handHistory.filter(h => h.youWon).length.toLocaleString();
+}
+
+function openTableMenu(type) {
+  if (type === 'history') showDialog('Hand history', handHistory.length ? `<div class="table-history">${handHistory.slice(0, 20).map(h => `<article><strong>Hand #${h.hand} · ${escapeHtml(h.names)} +${h.pot.toLocaleString()}</strong><span>${h.label}</span></article>`).join('')}</div>` : '<p>No completed hands yet. Your results will appear here after showdown.</p>');
+  if (type === 'stats') showDialog('My practice', `<div class="table-stats"><p>Hands played <strong>${handHistory.length}</strong></p><p>Hands won / split <strong>${handHistory.filter(h => h.youWon).length}</strong></p><p>Win rate <strong>${handHistory.length ? Math.round(100 * handHistory.filter(h => h.youWon).length / handHistory.length) : 0}%</strong></p></div><p>Practice chips only. Every hand starts with 1,000 chips.</p>`);
+  if (type === 'settings') {
+    showDialog('Table settings', `<form id="table-settings-form"><label class="form-field">Your name<input id="player-name" maxlength="16" value="${escapeHtml(playerName)}" required></label><label class="form-field">Table size<select id="table-size"><option value="6" ${table.players.length === 6 ? 'selected' : ''}>6 players · Texas Hold’em</option><option value="2" ${table.players.length === 2 ? 'selected' : ''}>2 players · Heads-Up</option></select></label><p>Blinds 5 / 10 · 1,000 starting chips. Applying settings starts a new table.</p><button class="btn btn-gold" type="submit">Apply & start new table</button></form>`);
+    $('#table-settings-form').addEventListener('submit', event => { event.preventDefault(); playerName = $('#player-name').value.trim() || 'You'; startGame(Number($('#table-size').value)); });
+  }
+}
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 reducedMotion.addEventListener('change', event => { if (event.matches) cardSequence?.abort(); });
 window.addEventListener('resize', () => cardSequence?.abort());
@@ -84,6 +195,7 @@ async function animateCards({ newHand, boardCount, focusControls }) {
       const payout = Math.floor(game.pot / game.winners.length) + (p.id === game.winners[0] ? game.pot % game.winners.length : 0);
       playTable.querySelector(`.seat-${p.id} .seat-name b`).textContent = (p.stack - payout).toLocaleString();
     });
+    $('#bankroll').textContent = (game.players[0].stack - game.players[0].payout).toLocaleString();
   }
 
   const hide = el => { el.classList.add('card-pending'); pending.add(el); };
@@ -102,7 +214,7 @@ async function animateCards({ newHand, boardCount, focusControls }) {
     const ghost = document.createElement('span');
     ghost.className = 'card back deal-flight';
     ghost.setAttribute('aria-hidden', 'true');
-    Object.assign(ghost.style, { left: `${target.left - origin.left}px`, top: `${target.top - origin.top}px`, width: `${target.width}px`, height: `${target.height}px` });
+    Object.assign(ghost.style, { left: `${target.left + target.width / 2 - origin.left - destination.offsetWidth / 2}px`, top: `${target.top + target.height / 2 - origin.top - destination.offsetHeight / 2}px`, width: `${destination.offsetWidth}px`, height: `${destination.offsetHeight}px` });
     playTable.append(ghost);
     ghosts.add(ghost);
     return ghost;
@@ -117,6 +229,7 @@ async function animateCards({ newHand, boardCount, focusControls }) {
   };
   const fly = async (destination, delay, keepCovered = false) => {
     const ghost = cover(destination);
+    playTableSound('deal', delay / 1000);
     const source = playTable.querySelector('.deal-deck').getBoundingClientRect();
     const target = destination.getBoundingClientRect();
     const dx = source.left + source.width / 2 - target.left - target.width / 2;
@@ -178,9 +291,9 @@ async function animateCards({ newHand, boardCount, focusControls }) {
       playTable.setAttribute('aria-busy', 'false');
       controls.querySelectorAll('button, input').forEach(el => { el.disabled = false; });
       controls.setAttribute('aria-busy', 'false');
-      $('#game-message').textContent = game.message;
+      finishTablePresentation(game);
       $('#street-name').textContent = game.finished ? 'HAND COMPLETE' : ['PRE-FLOP', 'FLOP', 'TURN', 'RIVER'][game.street];
-      game.players.forEach(p => { playTable.querySelector(`.seat-${p.id} .seat-name b`).textContent = p.folded ? 'FOLD' : p.stack.toLocaleString(); });
+      game.players.forEach(p => { playTable.querySelector(`.seat-${p.id} .seat-name b`).textContent = p.stack.toLocaleString(); });
       if (focusControls) controls.querySelector('[data-table="call"], [data-table="deal"]')?.focus({ preventScroll: true });
     }
   }
@@ -191,10 +304,14 @@ function startGame(count) {
   gameTrigger = dialog.open ? activeTrigger : document.activeElement;
   if (dialog.open) dialog.close();
   table = new PracticeTable({ count });
+  table.players[0].name = playerName;
   table.deal();
   $('#game-title').textContent = count === 2 ? 'Heads-Up Hold’em' : 'Texas Hold’em';
   $('#game-screen').hidden = false;
   $('#game-screen').scrollTop = 0;
+  $('#seat-count').textContent = `${count} seats`;
+  $('#game-screen').classList.remove('hand-finished');
+  $('#game-main').inert = false;
   document.body.classList.add('no-scroll');
   // Background content must not remain reachable by keyboard while playing.
   for (const el of document.querySelectorAll('body > header, body > main, body > footer')) el.inert = true;
@@ -209,6 +326,22 @@ function leaveGame() {
   if (gameTrigger?.isConnected) gameTrigger.focus();
 }
 $('#leave-game').addEventListener('click', leaveGame);
+$('#leave-game').innerHTML = icon('home');
+$('#table-brand-home').addEventListener('click', event => { event.preventDefault(); leaveGame(); });
+document.querySelectorAll('.table-toolbar-buttons [data-game-menu]').forEach(button => { button.innerHTML = icon(button.dataset.gameMenu); });
+$('#sound-toggle').innerHTML = icon('muted');
+$('#sound-toggle').addEventListener('click', async () => {
+  soundEnabled = !soundEnabled;
+  if (soundEnabled) {
+    try { soundContext ||= new AudioContext(); await soundContext.resume(); }
+    catch { soundEnabled = false; }
+  }
+  $('#sound-toggle').innerHTML = icon(soundEnabled ? 'sound' : 'muted');
+  $('#sound-toggle').setAttribute('aria-pressed', String(soundEnabled));
+  $('#sound-toggle').setAttribute('aria-label', soundEnabled ? 'Mute sounds' : 'Unmute sounds');
+  $('#sound-toggle').title = soundEnabled ? 'Mute sounds' : 'Unmute sounds';
+  if (soundEnabled) playTableSound('deal');
+});
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && !$('#game-screen').hidden && !dialog.open) leaveGame(); });
 
 function renderGame({ newHand = false, boardCount = table.board.length, focusControls = false } = {}) {
@@ -216,35 +349,41 @@ function renderGame({ newHand = false, boardCount = table.board.length, focusCon
   const hero = table.players[0];
   const playTable = $('#play-table');
   playTable.classList.toggle('heads-up', table.players.length === 2);
-  playTable.innerHTML = baseTable(table.board, table.pot) + '<div class="deal-deck" aria-hidden="true"><span class="card back"></span></div>' + table.players.map(p => seat(p, p.id === table.dealer, p.id === 0 || (table.finished && !p.folded), table.finished && table.winners.includes(p.id))).join('');
+  playTable.innerHTML = gameTableMarkup(table);
+  playTable.classList.remove('has-result');
+  $('#game-screen').classList.remove('hand-finished');
   playTable.classList.remove('is-dealing');
   playTable.setAttribute('aria-busy', 'false');
   $('#hand-number').textContent = String(table.handNumber).padStart(2, '0');
   $('#street-name').textContent = table.finished ? 'HAND COMPLETE' : ['PRE-FLOP', 'FLOP', 'TURN', 'RIVER'][table.street];
   $('#game-message').textContent = table.message;
+  $('#bankroll').textContent = hero.stack.toLocaleString();
   const controls = $('#game-controls');
   controls.setAttribute('aria-busy', 'false');
   if (table.finished) {
-    controls.innerHTML = '<div class="result-controls"><button class="btn btn-outline" data-table="leave">กลับหน้าแรก</button><button class="btn btn-gold" data-table="deal">เล่นมือต่อไป</button></div>';
+    controls.innerHTML = '<div class="result-controls"><button class="next-hand" data-table="deal">Next Hand</button></div>';
   } else {
     const min = table.minRaise;
-    const initial = Math.min(hero.stack, Math.max(min, 30));
-    controls.innerHTML = `<div class="bet-quick"><button data-bet="half">½ POT</button><button data-bet="pot">POT</button><button data-bet="all">ALL-IN</button></div><div class="bet-row"><label for="bet-range">ลงเพิ่ม</label><input id="bet-range" aria-label="ปรับจำนวนชิปเดิมพัน" type="range" min="${min}" max="${hero.stack}" step="1" value="${initial}"><input id="bet-number" aria-label="จำนวนชิปเดิมพัน" type="number" min="${min}" max="${hero.stack}" value="${initial}" step="1"></div><div class="action-row"><button class="action-fold" data-table="fold">หมอบ</button><button class="action-call" data-table="call">${table.callAmount ? `ตาม ${table.callAmount}` : 'เช็ก'}</button><button class="action-raise" data-table="raise">${table.target ? 'เพิ่ม' : 'เดิมพัน'} <span id="raise-value">${initial}</span></button></div>`;
-    const sync = (value, clamp) => { const n = Number(value); const safe = clamp ? Math.max(min, Math.min(hero.stack, Number.isFinite(n) ? Math.round(n) : min)) : n; if (clamp) $('#bet-number').value = safe; $('#bet-range').value = safe; $('#raise-value').textContent = Number.isFinite(safe) ? safe : min; };
-    $('#bet-range').addEventListener('input', event => sync(event.target.value, true));
-    $('#bet-number').addEventListener('input', event => sync(event.target.value, false));
-    $('#bet-number').addEventListener('change', event => sync(event.target.value, true));
-    controls.querySelectorAll('[data-bet]').forEach(button => button.addEventListener('click', () => sync(button.dataset.bet === 'all' ? hero.stack : Math.max(min, Math.round(table.pot * (button.dataset.bet === 'half' ? 0.5 : 1))), true)));
+    const initial = Math.min(hero.stack, Math.max(min, table.callAmount + Math.round(table.pot * 2 / 3)));
+    controls.innerHTML = `<div class="bet-quick"><button data-fraction="0.25" aria-pressed="false">¼ Pot</button><button data-fraction="${1 / 3}" aria-pressed="false">⅓ Pot</button><button data-fraction="0.5" aria-pressed="false">½ Pot</button><button data-fraction="${2 / 3}" aria-pressed="true">⅔ Pot</button></div><div class="action-row"><button class="action-fold" data-table="fold">Fold</button><button class="action-call" data-table="call">${table.callAmount ? `Call ${table.callAmount}` : 'Check'}</button><button class="action-raise" data-table="raise">${table.target ? 'Raise to' : 'Bet'} <span id="raise-value">${initial + hero.bet}</span></button><div class="bet-adjust"><button id="bet-minus" aria-label="Decrease raise amount">−</button><input id="bet-range" aria-label="Raise amount" type="range" min="${min}" max="${hero.stack}" step="1" value="${initial}"><input id="bet-number" type="hidden" value="${initial}"><button id="bet-plus" aria-label="Increase raise amount">+</button></div></div>`;
+    const sync = value => { const n = Number(value); const safe = Math.max(min, Math.min(hero.stack, Number.isFinite(n) ? Math.round(n) : min)); $('#bet-number').value = safe; $('#bet-range').value = safe; $('#raise-value').textContent = safe + hero.bet; controls.querySelectorAll('[data-fraction]').forEach(el => el.setAttribute('aria-pressed', 'false')); };
+    $('#bet-range').addEventListener('input', event => sync(event.target.value));
+    $('#bet-minus').addEventListener('click', () => sync(Number($('#bet-number').value) - 10));
+    $('#bet-plus').addEventListener('click', () => sync(Number($('#bet-number').value) + 10));
+    controls.querySelectorAll('[data-fraction]').forEach(button => button.addEventListener('click', () => { sync(table.callAmount + Math.round(table.pot * Number(button.dataset.fraction))); button.setAttribute('aria-pressed', 'true'); }));
   }
-  const hasReveals = table.finished && table.players.some(p => p.id !== 0 && !p.folded);
+  const hasReveals = table.finished && table.players.some(p => p.id !== 0 && !p.folded && p.hand);
   if ((newHand || boardCount < table.board.length || hasReveals) && !reducedMotion.matches && typeof playTable.animate === 'function') {
     void animateCards({ newHand, boardCount, focusControls }).catch(error => console.error('Card animation failed:', error));
-  } else if (focusControls) {
-    controls.querySelector('[data-table="call"], [data-table="deal"]')?.focus({ preventScroll: true });
+  } else {
+    finishTablePresentation(table);
+    if (focusControls) controls.querySelector('[data-table="call"], [data-table="deal"]')?.focus({ preventScroll: true });
   }
 }
 
 document.addEventListener('click', event => {
+  const tableMenu = event.target.closest('[data-game-menu]');
+  if (tableMenu) return openTableMenu(tableMenu.dataset.gameMenu);
   const play = event.target.closest('[data-play]');
   if (play) return startGame(Number(play.dataset.play));
   const modal = event.target.closest('[data-modal]');
