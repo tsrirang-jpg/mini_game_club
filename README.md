@@ -9,6 +9,7 @@ Run `npm run dev`, then open http://127.0.0.1:5188. No dependencies are required
 - Thai home page, game gallery, mobile navigation, rules and hand rankings.
 - Six-seat Texas Hold'em and two-seat Heads-Up practice tables.
 - Fold, check/call, raise, pot sizing, all-in, showdown and split pots.
+- Sequential card dealing, hole-card flips, and staged flop/turn/river reveals, with reduced-motion support and cancellation when leaving the table or resizing.
 - Bankroll calculator for virtual chips.
 
 ## Practice rules

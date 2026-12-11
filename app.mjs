@@ -51,7 +51,143 @@ function openModal(type) {
 
 let table;
 let gameTrigger;
+let cardSequence;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+reducedMotion.addEventListener('change', event => { if (event.matches) cardSequence?.abort(); });
+window.addEventListener('resize', () => cardSequence?.abort());
+
+function stopCardSequence() {
+  cardSequence?.abort();
+  cardSequence = undefined;
+}
+
+// Animate presentation only; the engine remains the source of truth for each hand.
+async function animateCards({ newHand, boardCount, focusControls }) {
+  const controller = new AbortController();
+  const { signal } = controller;
+  const playTable = $('#play-table');
+  const controls = $('#game-controls');
+  const game = table;
+  const ghosts = new Set();
+  const pending = new Set();
+  cardSequence = controller;
+  playTable.setAttribute('aria-busy', 'true');
+  playTable.classList.add('is-dealing');
+  controls.querySelectorAll('button, input').forEach(el => { el.disabled = true; });
+  controls.setAttribute('aria-busy', 'true');
+  $('#game-message').textContent = newHand ? 'กำลังแจกไพ่…' : 'กำลังเปิดไพ่…';
+  if (game.finished) {
+    $('#street-name').textContent = 'SHOWDOWN';
+    // Keep the result a surprise until all community cards have been shown.
+    game.players.forEach(p => {
+      if (!game.winners.includes(p.id)) return;
+      const payout = Math.floor(game.pot / game.winners.length) + (p.id === game.winners[0] ? game.pot % game.winners.length : 0);
+      playTable.querySelector(`.seat-${p.id} .seat-name b`).textContent = (p.stack - payout).toLocaleString();
+    });
+  }
+
+  const hide = el => { el.classList.add('card-pending'); pending.add(el); };
+  const show = el => { el.classList.remove('card-pending'); pending.delete(el); };
+  const motion = async (el, frames, options) => {
+    if (signal.aborted) return;
+    const animation = el.animate(frames, { fill: 'both', ...options });
+    const cancel = () => animation.cancel();
+    signal.addEventListener('abort', cancel, { once: true });
+    try { await animation.finished; } catch { /* Leaving the table cancels the sequence. */ }
+    finally { signal.removeEventListener('abort', cancel); animation.cancel(); }
+  };
+  const cover = destination => {
+    const origin = playTable.getBoundingClientRect();
+    const target = destination.getBoundingClientRect();
+    const ghost = document.createElement('span');
+    ghost.className = 'card back deal-flight';
+    ghost.setAttribute('aria-hidden', 'true');
+    Object.assign(ghost.style, { left: `${target.left - origin.left}px`, top: `${target.top - origin.top}px`, width: `${target.width}px`, height: `${target.height}px` });
+    playTable.append(ghost);
+    ghosts.add(ghost);
+    return ghost;
+  };
+  const remove = ghost => { ghost.remove(); ghosts.delete(ghost); };
+  const flip = async (destination, ghost, delay = 0) => {
+    await motion(ghost, [{ transform: 'perspective(500px) rotateY(0deg)' }, { transform: 'perspective(500px) rotateY(90deg)' }], { duration: 90, delay, easing: 'ease-in' });
+    if (signal.aborted) return;
+    remove(ghost);
+    show(destination);
+    await motion(destination, [{ transform: 'perspective(500px) rotateY(-90deg)' }, { transform: 'perspective(500px) rotateY(0deg)' }], { duration: 150, easing: 'ease-out' });
+  };
+  const fly = async (destination, delay, keepCovered = false) => {
+    const ghost = cover(destination);
+    const source = playTable.querySelector('.deal-deck').getBoundingClientRect();
+    const target = destination.getBoundingClientRect();
+    const dx = source.left + source.width / 2 - target.left - target.width / 2;
+    const dy = source.top + source.height / 2 - target.top - target.height / 2;
+    const scale = Math.min(1, source.width / target.width);
+    await motion(ghost, [
+      { transform: `translate(${dx}px, ${dy}px) rotate(-16deg) scale(${scale})`, opacity: 0 },
+      { transform: `translate(${dx * .9}px, ${dy * .9}px) rotate(-12deg) scale(${scale})`, opacity: 1, offset: .12 },
+      { transform: 'translate(0, 0) rotate(0deg) scale(1)', opacity: 1 },
+    ], { duration: 300, delay, easing: 'cubic-bezier(.2,.7,.25,1)' });
+    if (signal.aborted) return ghost;
+    if (!keepCovered) { remove(ghost); show(destination); }
+    return ghost;
+  };
+
+  const board = [...playTable.querySelectorAll('.board .card')].slice(boardCount, game.board.length);
+  board.forEach(hide);
+  const opponents = game.finished ? [...playTable.querySelectorAll('.seat:not(.seat-0):not(.folded) .hole-cards .card')] : [];
+  const showdown = opponents.map(destination => { hide(destination); return { destination, ghost: cover(destination) }; });
+
+  try {
+    if (newHand) {
+      const holes = [...playTable.querySelectorAll('.hole-cards .card')];
+      holes.forEach(hide);
+      const heroCards = [];
+      const deliveries = [];
+      for (let round = 0; round < 2; round++) {
+        for (let step = 0; step < game.players.length; step++) {
+          const player = (game.dealer + 1 + step) % game.players.length;
+          const destination = playTable.querySelectorAll(`.seat-${player} .hole-cards .card`)[round];
+          const delay = (round * game.players.length + step) * 85;
+          deliveries.push(fly(destination, delay, player === 0).then(ghost => {
+            if (player === 0) heroCards.push({ destination, ghost });
+          }));
+        }
+      }
+      await Promise.all(deliveries);
+      if (signal.aborted) return;
+      await Promise.all(heroCards.map(({ destination, ghost }, i) => flip(destination, ghost, i * 60)));
+    }
+
+    // An all-in runs out the flop together, then the turn and river separately.
+    for (let i = 0; i < board.length;) {
+      const count = boardCount + i === 0 ? Math.min(3, board.length - i) : 1;
+      const group = board.slice(i, i + count);
+      const landed = await Promise.all(group.map((destination, j) => fly(destination, j * 110, true)));
+      if (signal.aborted) return;
+      await Promise.all(group.map((destination, j) => flip(destination, landed[j], j * 70)));
+      if (signal.aborted) return;
+      i += count;
+    }
+    await Promise.all(showdown.map(({ destination, ghost }, i) => flip(destination, ghost, Math.floor(i / 2) * 100)));
+  } finally {
+    ghosts.forEach(ghost => ghost.remove());
+    pending.forEach(el => el.classList.remove('card-pending'));
+    if (cardSequence === controller) {
+      cardSequence = undefined;
+      playTable.classList.remove('is-dealing');
+      playTable.setAttribute('aria-busy', 'false');
+      controls.querySelectorAll('button, input').forEach(el => { el.disabled = false; });
+      controls.setAttribute('aria-busy', 'false');
+      $('#game-message').textContent = game.message;
+      $('#street-name').textContent = game.finished ? 'HAND COMPLETE' : ['PRE-FLOP', 'FLOP', 'TURN', 'RIVER'][game.street];
+      game.players.forEach(p => { playTable.querySelector(`.seat-${p.id} .seat-name b`).textContent = p.folded ? 'FOLD' : p.stack.toLocaleString(); });
+      if (focusControls) controls.querySelector('[data-table="call"], [data-table="deal"]')?.focus({ preventScroll: true });
+    }
+  }
+}
+
 function startGame(count) {
+  stopCardSequence();
   gameTrigger = dialog.open ? activeTrigger : document.activeElement;
   if (dialog.open) dialog.close();
   table = new PracticeTable({ count });
@@ -62,10 +198,11 @@ function startGame(count) {
   document.body.classList.add('no-scroll');
   // Background content must not remain reachable by keyboard while playing.
   for (const el of document.querySelectorAll('body > header, body > main, body > footer')) el.inert = true;
-  renderGame();
+  renderGame({ newHand: true });
   $('#leave-game').focus();
 }
 function leaveGame() {
+  stopCardSequence();
   $('#game-screen').hidden = true;
   document.body.classList.remove('no-scroll');
   for (const el of document.querySelectorAll('body > header, body > main, body > footer')) el.inert = false;
@@ -74,15 +211,19 @@ function leaveGame() {
 $('#leave-game').addEventListener('click', leaveGame);
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && !$('#game-screen').hidden && !dialog.open) leaveGame(); });
 
-function renderGame() {
+function renderGame({ newHand = false, boardCount = table.board.length, focusControls = false } = {}) {
+  stopCardSequence();
   const hero = table.players[0];
   const playTable = $('#play-table');
   playTable.classList.toggle('heads-up', table.players.length === 2);
-  playTable.innerHTML = baseTable(table.board, table.pot) + table.players.map(p => seat(p, p.id === table.dealer, p.id === 0 || (table.finished && !p.folded), table.finished && table.winners.includes(p.id))).join('');
+  playTable.innerHTML = baseTable(table.board, table.pot) + '<div class="deal-deck" aria-hidden="true"><span class="card back"></span></div>' + table.players.map(p => seat(p, p.id === table.dealer, p.id === 0 || (table.finished && !p.folded), table.finished && table.winners.includes(p.id))).join('');
+  playTable.classList.remove('is-dealing');
+  playTable.setAttribute('aria-busy', 'false');
   $('#hand-number').textContent = String(table.handNumber).padStart(2, '0');
   $('#street-name').textContent = table.finished ? 'HAND COMPLETE' : ['PRE-FLOP', 'FLOP', 'TURN', 'RIVER'][table.street];
   $('#game-message').textContent = table.message;
   const controls = $('#game-controls');
+  controls.setAttribute('aria-busy', 'false');
   if (table.finished) {
     controls.innerHTML = '<div class="result-controls"><button class="btn btn-outline" data-table="leave">กลับหน้าแรก</button><button class="btn btn-gold" data-table="deal">เล่นมือต่อไป</button></div>';
   } else {
@@ -94,6 +235,12 @@ function renderGame() {
     $('#bet-number').addEventListener('input', event => sync(event.target.value, false));
     $('#bet-number').addEventListener('change', event => sync(event.target.value, true));
     controls.querySelectorAll('[data-bet]').forEach(button => button.addEventListener('click', () => sync(button.dataset.bet === 'all' ? hero.stack : Math.max(min, Math.round(table.pot * (button.dataset.bet === 'half' ? 0.5 : 1))), true)));
+  }
+  const hasReveals = table.finished && table.players.some(p => p.id !== 0 && !p.folded);
+  if ((newHand || boardCount < table.board.length || hasReveals) && !reducedMotion.matches && typeof playTable.animate === 'function') {
+    void animateCards({ newHand, boardCount, focusControls }).catch(error => console.error('Card animation failed:', error));
+  } else if (focusControls) {
+    controls.querySelector('[data-table="call"], [data-table="deal"]')?.focus({ preventScroll: true });
   }
 }
 
@@ -108,11 +255,11 @@ document.addEventListener('click', event => {
   if (action) {
     const kind = action.dataset.table;
     if (kind === 'leave') return leaveGame();
+    if (cardSequence) return;
+    const boardCount = table.board.length;
     if (kind === 'deal') table.deal();
     else table.act(kind, Number($('#bet-number')?.value));
-    renderGame();
-    // Keep keyboard focus in the controls after replacing their DOM.
-    $('#game-controls button[data-table="call"], #game-controls button[data-table="deal"]')?.focus({ preventScroll: true });
+    renderGame({ newHand: kind === 'deal', boardCount: kind === 'deal' ? 0 : boardCount, focusControls: true });
   }
 });
 
