@@ -1,64 +1,10 @@
-{
-  "name": "pok-deng",
+﻿{
+  "name": "mini-game-club",
+  "version": "0.1.0",
   "private": true,
-  "workspaces": [
-    "apps/*",
-    "packages/*"
-  ],
+  "type": "module",
   "scripts": {
-    "dev": "concurrently -k \"npm run dev -w @pok/server\" \"npm run dev -w @pok/client\"",
-    "build": "npm run build --workspaces --if-present",
-    "start": "npm run start -w @pok/server",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run",
-    "test:browser": "node tests/browser-smoke.mjs",
-    "test:pok-layout": "node tests/pok-layout-browser.mjs",
-    "test:pok-catch": "node tests/pok-catch-browser.mjs",
-    "test:poker": "node tests/poker-browser.mjs",
-    "test:poker-layout": "node tests/poker-layout-browser.mjs",
-    "test:poker-pots": "node tests/poker-pots-browser.mjs",
-    "test:poker-show": "node tests/poker-show-browser.mjs",
-    "test:poker-high": "node tests/poker-high-browser.mjs",
-    "test:poker-lifecycle": "node tests/poker-lifecycle-browser.mjs",
-    "test:spyfall": "node tests/spyfall-browser.mjs",
-    "test:spyfall-voting-layout": "node tests/spyfall-voting-layout-browser.mjs",
-    "test:spyfall-settings": "node tests/spyfall-settings-browser.mjs",
-    "test:oldmaid": "node tests/oldmaid-browser.mjs",
-    "test:club-ui": "node tests/club-ui-browser.mjs",
-    "test:dropdown-bots": "node tests/dropdown-bots-browser.mjs",
-    "test:oldmaid-feedback": "node tests/oldmaid-feedback-browser.mjs",
-    "test:desktop-ui": "node tests/desktop-ui-browser.mjs",
-    "test:client-resources": "node tests/client-resources-browser.mjs",
-    "benchmark:performance": "node scripts/benchmark-performance.mjs",
-    "report:performance": "node scripts/render-performance-report.mjs",
-    "test:whoami": "node tests/whoami-browser.mjs",
-    "test:liar": "node tests/liar-browser.mjs",
-    "test:undercover": "node tests/undercover-browser.mjs",
-    "test:undercover-results": "node tests/undercover-results-browser.mjs",
-    "test:undercover-lobby": "node tests/undercover-lobby-browser.mjs",
-    "test:copy-room-code": "node tests/copy-room-code-browser.mjs",
-    "test:brand": "node tests/brand-browser.mjs",
-    "test:undercover-discussion": "node tests/undercover-discussion-browser.mjs",
-    "test:undercover-voting": "node tests/undercover-voting-browser.mjs",
-    "test:poker-clean-row": "node tests/poker-clean-row-browser.mjs",
-    "test:poker-deal": "node tests/poker-deal-browser.mjs",
-    "test:roadfighter": "node tests/roadfighter-browser.mjs",
-    "test:room-entry": "node tests/room-entry-browser.mjs",
-    "test:poker-bots": "vitest run tests/poker-bot.test.ts tests/poker-bot-game.test.ts tests/poker-bot-social.test.ts",
-    "test:session-resume": "node tests/session-resume-browser.mjs",
-    "test:late-join": "node tests/late-join-browser.mjs"
-  },
-  "devDependencies": {
-    "@colyseus/core": "^0.18.18",
-    "@colyseus/sdk": "^0.18.5",
-    "@colyseus/ws-transport": "^0.18.4",
-    "@types/node": "^22.10.0",
-    "concurrently": "^9.1.2",
-    "playwright": "^1.64.0",
-    "typescript": "^5.7.3",
-    "vitest": "^5.0.3"
-  },
-  "engines": {
-    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
+    "dev": "node server.mjs",
+    "start": "node server.mjs"
   }
 }

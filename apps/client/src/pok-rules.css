@@ -1,4 +1,0 @@
-.pok-home { grid-column: 1 / -1; justify-self: start; }
-.pok-navigation { display: flex; flex-wrap: wrap; gap: 6px; }
-.pok-own-value { color: #eac781; font-size: 11px; margin: 5px 0; }
-@media (max-width: 600px) { .game > .room-bar { flex-wrap: wrap; } .pok-navigation button { font-size: 11px; padding: 7px 10px; } }
